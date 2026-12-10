@@ -1,5 +1,6 @@
-import { View, Text, Image, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, Text, Image, ScrollView, TouchableOpacity, ActivityIndicator, useWindowDimensions } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
@@ -11,6 +12,22 @@ import { IEvent } from "@/_core/model/IEvent";
 import { getEventById } from "@/_config/api/events";
 import { useRequireAuth } from "@/_core/hooks/useRequireAuth";
 import { useSession } from "@/_core/context/SessionContext";
+import { displayableImages } from "@/_core/selectors/events";
+
+/** La feuille de contenu chevauche le bas de l'image de cette hauteur. */
+const SHEET_OVERLAP = 28;
+
+/**
+ * Hauteur de l'image d'en-tête : celle qu'imposent les proportions de l'image
+ * principale sur toute la largeur (aucun recadrage), bornée entre 45 % et
+ * 62 % de l'écran pour laisser voir le début du contenu. Sans image : 50 %.
+ */
+function heroHeight(event: IEvent, screenWidth: number, screenHeight: number): number {
+	const main = displayableImages(event)[0];
+	const natural = main && main.width > 0 ? (screenWidth * main.height) / main.width : screenHeight * 0.5;
+
+	return Math.round(Math.min(screenHeight * 0.62, Math.max(screenHeight * 0.45, natural)));
+}
 
 const EventDetails = () => {
 	const { id } = useLocalSearchParams();
@@ -22,6 +39,8 @@ const EventDetails = () => {
 	/** Hauteur de la barre de réservation, posée en absolu par-dessus la liste. */
 	const [bottomBarHeight, setBottomBarHeight] = useState(0);
 	const requireAuth = useRequireAuth();
+	const insets = useSafeAreaInsets();
+	const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 	const { isLogged } = useSession();
 
 	useEffect(() => {
@@ -29,7 +48,8 @@ const EventDetails = () => {
 			try {
 				setLoading(true);
 				setError(null);
-				setEvent(await getEventById(String(id)));
+				// Galerie plein écran : version `large` (≤ 1600 × 1800).
+				setEvent(await getEventById(String(id), "large"));
 			} catch (err: any) {
 				setError(err?.message ?? "Impossible de charger cet événement");
 				console.error("[EventDetails] GET /api/events/:id", err);
@@ -108,7 +128,9 @@ const EventDetails = () => {
 	const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
 
 	return (
-		<SafeAreaView className="flex-1 bg-white">
+		// Bord haut NON protégé : l'image passe sous la barre d'état, plein écran.
+		<SafeAreaView edges={["bottom", "left", "right"]} className="flex-1 bg-white">
+			<StatusBar style="light" />
 			{/* La garde basse suit la hauteur mesurée de la barre : elle varie selon
 			    qu'un récapitulatif de prix s'affiche ou non, une valeur en dur
 			    laissait « Bon à savoir » à moitié masqué. */}
@@ -116,33 +138,54 @@ const EventDetails = () => {
 				showsVerticalScrollIndicator={false}
 				contentContainerStyle={{ paddingBottom: bottomBarHeight + 16 }}
 			>
-				{/* Galerie : toutes les images de l'événement (pochette générée sans image) */}
-				<View className="relative h-80 w-full">
-					<EventGallery event={event} height={320} />
+				{/* En-tête plein écran : toutes les images de l'événement (pochette générée sans image) */}
+				<View className="relative w-full" style={{ height: heroHeight(event, screenWidth, screenHeight) }}>
+					<EventGallery
+						event={event}
+						height={heroHeight(event, screenWidth, screenHeight)}
+						bottomOverlap={SHEET_OVERLAP}
+					/>
 
-					{/* Gradient Overlay */}
-					<View className="absolute inset-0 bg-gradient-to-b from-transparent to-black/60" />
+					{/* Voiles : en haut pour la barre d'état et les boutons, en bas pour la catégorie. */}
+					<LinearGradient
+						pointerEvents="none"
+						colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0)"]}
+						style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 90 }}
+					/>
+					<LinearGradient
+						pointerEvents="none"
+						colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.45)"]}
+						style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 140 }}
+					/>
 
-					{/* Back Button */}
-					<TouchableOpacity onPress={() => router.back()} className="absolute top-4 left-4 bg-white/90 rounded-full p-3 shadow-lg">
-						<Image source={icons.backArrow} className="w-6 h-6" tintColor="#000" />
-					</TouchableOpacity>
+					{/* Retour / favori, sous la barre d'état */}
+					<View
+						className="absolute left-0 right-0 flex-row justify-between px-4"
+						style={{ top: insets.top + 8 }}
+					>
+						<TouchableOpacity
+							onPress={() => router.back()}
+							accessibilityLabel="Retour"
+							className="bg-white/90 rounded-full p-3 shadow-lg"
+						>
+							<Image source={icons.backArrow} className="w-6 h-6" tintColor="#000" />
+						</TouchableOpacity>
 
-					{/* Share Button */}
-					<TouchableOpacity className="absolute top-4 right-4 bg-white/90 rounded-full p-3 shadow-lg">
-						<Image source={icons.heart} className="w-6 h-6" tintColor="#ff6b6b" />
-					</TouchableOpacity>
+						<TouchableOpacity accessibilityLabel="Ajouter aux favoris" className="bg-white/90 rounded-full p-3 shadow-lg">
+							<Image source={icons.heart} className="w-6 h-6" tintColor="#ff6b6b" />
+						</TouchableOpacity>
+					</View>
 
-					{/* Category Badge */}
-					<View className="absolute bottom-4 left-4 flex-row items-center">
+					{/* Catégorie, au-dessus de la feuille de contenu */}
+					<View pointerEvents="none" className="absolute left-4" style={{ bottom: SHEET_OVERLAP + 12 }}>
 						<View style={{ backgroundColor: event.category.color || "#0061ff" }} className="px-4 py-2 rounded-full">
 							<Text className="font-poppins-semibold text-white text-sm">{event.category.name}</Text>
 						</View>
 					</View>
 				</View>
 
-				{/* Content */}
-				<View className="px-5 py-6">
+				{/* Contenu : feuille arrondie qui chevauche le bas de l'image */}
+				<View className="bg-white rounded-t-[28px] px-5 pt-6 pb-6" style={{ marginTop: -SHEET_OVERLAP }}>
 					{/* Title & Status */}
 					<View className="flex-row justify-between items-start mb-4">
 						<View className="flex-1 pr-4">

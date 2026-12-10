@@ -33,6 +33,7 @@ import { LIST_BOTTOM_GUTTER, TAB_BAR_HEIGHT } from "@/_shard/constants/layout";
 import { EventContext } from "@/_core/context/EventContext";
 import { CategoryContext } from "@/_core/context/CategoryContext";
 import { useSession } from "@/_core/context/SessionContext";
+import { useMainImageUrl } from "@/_core/hooks/useMainImageUrl";
 import { IEventListItem } from "@/_core/model/IEvent";
 import { displayName } from "@/_core/model/IUser";
 import { ApiError } from "@/_config/api/client";
@@ -183,6 +184,8 @@ const Home = () => {
 
 	const live = useMemo(() => programme.filter((event) => isLive(event)), [programme]);
 	const hero = programme[0];
+	// Affiche pleine largeur : version `medium`, la liste n'apportant qu'une miniature.
+	const heroCoverUrl = useMainImageUrl(hero, "medium");
 
 	/**
 	 * Rail horizontal, au titre adaptatif.
@@ -456,6 +459,7 @@ const Home = () => {
 								) : hero ? (
 									<HeroCard
 										event={hero}
+										coverUrl={heroCoverUrl}
 										accent={accentOfEvent(hero)}
 										onPress={() => openEvent(hero.id)}
 									/>

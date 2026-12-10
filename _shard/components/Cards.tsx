@@ -20,7 +20,7 @@ import FreeBadge from "@/_shard/components/FreeBadge";
  */
 
 interface Props {
-	/** Forme `events:lists` : ni `description`, ni `organizer` ; au plus une image. */
+	/** Forme `events:lists` : ni `description`, ni `organizer` ; au plus une image (miniature 150 × 150). */
 	event: IEventListItem;
 	onPress?: () => void;
 	/**
@@ -84,26 +84,32 @@ const LiveDot = () => {
 };
 
 /**
- * Pochette : image principale de l'événement, posée **par-dessus** la pochette
- * générée (dégradé de la catégorie, anneaux, initiale). Si l'image manque ou
- * échoue à charger, la pochette générée reste visible : jamais de cadre vide.
+ * Pochette, en trois couches : la pochette générée (dégradé de la catégorie,
+ * anneaux, initiale), l'image principale reçue avec la liste (miniature
+ * 150 × 150) et, si l'écran en fournit une, une version plus nette
+ * (`hiResUrl`) qui recouvre la miniature une fois chargée. Si une image manque
+ * ou échoue, la couche du dessous reste visible : jamais de cadre vide.
  */
 const EventCover = ({
 	event,
 	accent,
 	className = "",
 	initialSize = "text-[110px]",
+	hiResUrl = null,
 }: {
 	event: IEventListItem;
 	accent: string;
 	className?: string;
 	initialSize?: string;
+	hiResUrl?: string | null;
 }) => {
 	const initial = (event.title ?? "?").trim().charAt(0).toUpperCase();
 	const imageUrl = mainImageUrl(event);
-	// Retenue par URL : une nouvelle URL (événement relu) retente le chargement.
-	const [failedUrl, setFailedUrl] = useState<string | null>(null);
-	const showImage = imageUrl !== null && failedUrl !== imageUrl;
+	// Retenues par URL : une nouvelle URL (événement relu) retente le chargement.
+	const [failedUrls, setFailedUrls] = useState<string[]>([]);
+	const fail = (url: string) => setFailedUrls((current) => [...current, url]);
+	const showImage = imageUrl !== null && !failedUrls.includes(imageUrl);
+	const showHiRes = hiResUrl !== null && !failedUrls.includes(hiResUrl);
 
 	return (
 		<View className={`overflow-hidden ${className}`}>
@@ -135,7 +141,17 @@ const EventCover = ({
 				<Image
 					source={{ uri: imageUrl }}
 					resizeMode="cover"
-					onError={() => setFailedUrl(imageUrl)}
+					onError={() => fail(imageUrl)}
+					accessibilityIgnoresInvertColors
+					style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+				/>
+			)}
+
+			{showHiRes && (
+				<Image
+					source={{ uri: hiResUrl }}
+					resizeMode="cover"
+					onError={() => fail(hiResUrl)}
 					accessibilityIgnoresInvertColors
 					style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
 				/>
@@ -221,8 +237,12 @@ const Price = ({
 /**
  * Affiche « à la une » — pleine largeur, dégradé plein cadre.
  * Réservée à l'événement mis en avant sur l'accueil.
+ *
+ * `coverUrl` : version `medium` de l'image principale (voir `useMainImageUrl`),
+ * trop petite sinon — la liste ne fournit qu'une miniature 150 × 150, qui sert
+ * d'aperçu le temps du chargement.
  */
-export const HeroCard = ({ event, onPress, accent: accentProp }: Props) => {
+export const HeroCard = ({ event, onPress, accent: accentProp, coverUrl = null }: Props & { coverUrl?: string | null }) => {
 	const accent = accentOf(accentProp);
 	const { day, month, full } = dateParts(event.startedAt);
 	const live = eventPhase(event) === "live";
@@ -231,13 +251,14 @@ export const HeroCard = ({ event, onPress, accent: accentProp }: Props) => {
 		<TouchableOpacity
 			onPress={onPress}
 			activeOpacity={0.92}
-			className="h-72 w-full rounded-[28px] overflow-hidden"
+			className="h-[340px] w-full rounded-[28px] overflow-hidden"
 		>
 			<EventCover
 				event={event}
 				accent={accent}
 				className="absolute top-0 left-0 right-0 bottom-0"
 				initialSize="text-[190px]"
+				hiResUrl={coverUrl}
 			/>
 			{/* Voile : léger en haut (bandeau lisible sur une photo claire), dense
 			    sous le titre. Une vraie photo n'a pas la sombreur de la pochette

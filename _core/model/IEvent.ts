@@ -22,7 +22,7 @@ export interface IEventListItem {
 	category: ICategory;
 	location: IEventLocation;
 	ticket_type: ITicketType[];
-	/** Au plus une image dans les listes : la principale (`position` 0). */
+	/** Au plus une image dans les listes : la principale (`position` 0), version `thumbnail` 150 × 150. */
 	images?: IEventImage[];
 }
 
@@ -34,6 +34,6 @@ export interface IEvent extends IEventListItem {
 	description: string;
 	/** Relation nullable en base (`Event::$organizer` peut être null). */
 	organizer: IOrganizer | null;
-	/** Dans le détail : **toutes** les images (0 à 3), triées par position. */
+	/** Dans le détail : **toutes** les images (0 à 3), triées par position, version `medium` ≤ 800 × 800. */
 	images?: IEventImage[];
 }

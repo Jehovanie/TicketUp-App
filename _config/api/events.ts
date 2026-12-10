@@ -1,5 +1,6 @@
 import { client } from "./client";
 import { IEvent, IEventListItem } from "@/_core/model/IEvent";
+import { EventImageVariant } from "@/_core/model/IEventImage";
 import { IApiEnvelope, IPaginatedData, IPaginationParams } from "@/_core/model/IApiResponse";
 import { environment } from "@/environment/environement";
 
@@ -43,10 +44,15 @@ export async function getEvents({
 /**
  * `GET /api/events/{id}` — détail (`events:lists` + `events:details`).
  *
+ * `imageVariant` choisit la version des images (défaut côté API : `medium`) :
+ * `large` pour l'écran de détail, `medium` pour l'affiche « à la une ».
+ *
  * L'identifiant doit être numérique : la route porte `requirements: ['id' => '\d+']`,
  * un id non numérique tombe sur un 404 de routage Symfony (HTML), hors enveloppe.
  */
-export async function getEventById(id: number | string): Promise<IEvent> {
-	const response = await client.get<IApiEnvelope<IEvent>>(`/api/events/${id}`);
+export async function getEventById(id: number | string, imageVariant?: EventImageVariant): Promise<IEvent> {
+	const response = await client.get<IApiEnvelope<IEvent>>(`/api/events/${id}`, {
+		query: imageVariant ? { imageVariant } : undefined,
+	});
 	return withImageUrls(response.data.data);
 }
