@@ -13,6 +13,7 @@
 import { IEventListItem } from "@/_core/model/IEvent";
 import { ITicketType } from "@/_core/model/ITicketType";
 import { ICategory } from "@/_core/model/ICategory";
+import { IEventImage } from "@/_core/model/IEventImage";
 
 /** Où en est un événement par rapport à maintenant. */
 export type EventPhase = "past" | "live" | "upcoming";
@@ -106,4 +107,21 @@ export function buildCategoryColorMap(categories: ICategory[]): Record<number, s
 	}
 
 	return map;
+}
+
+/* ---------------------------------------------------------------- images */
+
+/**
+ * Images affichables, triées par position (0 = principale). Écarte celles
+ * sans `url` (réponse sans `path`, par prudence).
+ */
+export function displayableImages(event: Pick<IEventListItem, "images">): IEventImage[] {
+	return [...(event.images ?? [])]
+		.filter((image) => !!image.url)
+		.sort((a, b) => a.position - b.position);
+}
+
+/** URL de l'image principale, ou `null` : l'appelant affiche alors la pochette générée. */
+export function mainImageUrl(event: Pick<IEventListItem, "images">): string | null {
+	return displayableImages(event)[0]?.url ?? null;
 }

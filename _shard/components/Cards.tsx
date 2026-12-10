@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, Image, Animated, Easing } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -6,22 +6,21 @@ import icons from "@/_shard/constants/icons";
 import { IEventListItem } from "@/_core/model/IEvent";
 import { LOCALE, formatPrice, isFree } from "@/_shard/constants/format";
 import { accentOf, colors, coverGradient, withAlpha } from "@/_shard/constants/colors";
-import { eventPhase, minPriceTicket } from "@/_core/selectors/events";
+import { eventPhase, mainImageUrl, minPriceTicket } from "@/_core/selectors/events";
 import FreeBadge from "@/_shard/components/FreeBadge";
 
 /**
  * Cartes événement.
  *
- * `Event::$imageUrl` ne porte aucun groupe de sérialisation côté API : aucune
- * pochette n'arrive jamais du serveur. Plutôt que d'afficher trois photos
- * codées en dur pour soixante événements, l'identité visuelle est dérivée de la
- * **couleur de la catégorie** (`Category::$color`, une vraie donnée) — dégradé,
- * anneaux, initiale. Le jour où le back exposera les images, seul `EventCover`
- * sera à reprendre.
+ * Pochette : l'**image principale** de l'événement quand il en a une (les
+ * listes de l'API en renvoient au plus une). Sinon, et si l'image ne charge
+ * pas (MinIO injoignable, `imageBaseUrl` mal réglée), une pochette générée à
+ * partir de la **couleur de la catégorie** — dégradé, anneaux, initiale. Tout
+ * se décide dans `EventCover`.
  */
 
 interface Props {
-	/** Forme `events:lists` : ni `description`, ni `organizer`, ni image. */
+	/** Forme `events:lists` : ni `description`, ni `organizer` ; au plus une image. */
 	event: IEventListItem;
 	onPress?: () => void;
 	/**
@@ -85,8 +84,9 @@ const LiveDot = () => {
 };
 
 /**
- * Pochette générée : dégradé de la catégorie, anneaux décoratifs hors-champ et
- * initiale du titre en filigrane. Aucune ressource externe.
+ * Pochette : image principale de l'événement, posée **par-dessus** la pochette
+ * générée (dégradé de la catégorie, anneaux, initiale). Si l'image manque ou
+ * échoue à charger, la pochette générée reste visible : jamais de cadre vide.
  */
 const EventCover = ({
 	event,
@@ -100,6 +100,10 @@ const EventCover = ({
 	initialSize?: string;
 }) => {
 	const initial = (event.title ?? "?").trim().charAt(0).toUpperCase();
+	const imageUrl = mainImageUrl(event);
+	// Retenue par URL : une nouvelle URL (événement relu) retente le chargement.
+	const [failedUrl, setFailedUrl] = useState<string | null>(null);
+	const showImage = imageUrl !== null && failedUrl !== imageUrl;
 
 	return (
 		<View className={`overflow-hidden ${className}`}>
@@ -126,6 +130,16 @@ const EventCover = ({
 			>
 				{initial}
 			</Text>
+
+			{showImage && (
+				<Image
+					source={{ uri: imageUrl }}
+					resizeMode="cover"
+					onError={() => setFailedUrl(imageUrl)}
+					accessibilityIgnoresInvertColors
+					style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+				/>
+			)}
 		</View>
 	);
 };
@@ -217,7 +231,7 @@ export const HeroCard = ({ event, onPress, accent: accentProp }: Props) => {
 		<TouchableOpacity
 			onPress={onPress}
 			activeOpacity={0.92}
-			className="h-60 w-full rounded-[28px] overflow-hidden"
+			className="h-72 w-full rounded-[28px] overflow-hidden"
 		>
 			<EventCover
 				event={event}
@@ -225,8 +239,17 @@ export const HeroCard = ({ event, onPress, accent: accentProp }: Props) => {
 				className="absolute top-0 left-0 right-0 bottom-0"
 				initialSize="text-[190px]"
 			/>
+			{/* Voile : léger en haut (bandeau lisible sur une photo claire), dense
+			    sous le titre. Une vraie photo n'a pas la sombreur de la pochette
+			    générée : le dégradé doit à lui seul porter le texte blanc. */}
 			<LinearGradient
-				colors={["rgba(13,17,27,0)", "rgba(13,17,27,0.55)", "rgba(13,17,27,0.93)"]}
+				colors={[
+					"rgba(13,17,27,0.35)",
+					"rgba(13,17,27,0)",
+					"rgba(13,17,27,0.6)",
+					"rgba(13,17,27,0.95)",
+				]}
+				locations={[0, 0.3, 0.6, 1]}
 				style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
 			/>
 

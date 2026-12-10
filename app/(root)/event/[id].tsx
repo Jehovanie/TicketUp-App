@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import icons from "@/_shard/constants/icons";
-import images from "@/_shard/constants/images";
+import EventGallery from "@/_shard/components/EventGallery";
 import { LOCALE, CURRENCY_SYMBOL, formatPrice, isFree } from "@/_shard/constants/format";
 import FreeBadge from "@/_shard/components/FreeBadge";
 import { IEvent } from "@/_core/model/IEvent";
@@ -116,9 +116,9 @@ const EventDetails = () => {
 				showsVerticalScrollIndicator={false}
 				contentContainerStyle={{ paddingBottom: bottomBarHeight + 16 }}
 			>
-				{/* Header Image */}
+				{/* Galerie : toutes les images de l'événement (pochette générée sans image) */}
 				<View className="relative h-80 w-full">
-					<Image source={event.imageUrl && event.imageUrl.length > 0 ? { uri: event.imageUrl[0] } : images.maitreGims} className="w-full h-full" resizeMode="cover" />
+					<EventGallery event={event} height={320} />
 
 					{/* Gradient Overlay */}
 					<View className="absolute inset-0 bg-gradient-to-b from-transparent to-black/60" />

@@ -68,7 +68,7 @@ export const Skeleton = ({ className = "", style }: SkeletonProps) => {
 };
 
 /** Squelette de l'affiche « à la une ». */
-export const HeroSkeleton = () => <Skeleton className="h-60 w-full rounded-[28px]" />;
+export const HeroSkeleton = () => <Skeleton className="h-72 w-full rounded-[28px]" />;
 
 /** Squelette d'une `FeaturedCard` (liste horizontale). */
 export const FeaturedCardSkeleton = () => (

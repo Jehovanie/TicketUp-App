@@ -20,7 +20,7 @@ npm test               # jest --watchAll (jest-expo preset)
 `npm test -- --watchAll=false path/to/file.test.tsx` runs a single suite non-interactively.
 
 Caveats:
-- There are **no test files yet**. `environment/environement.test.ts` is an *environment config* (test/staging tier), not a Jest test — but its name matches jest's default pattern, so it will be picked up as an empty suite.
+- There are **no test files yet**, and **jest currently fails to start**: `jest-expo` needs the missing peer `@react-native/jest-preset` (and `@types/jest` is absent, so a test file would also break `tsc`). `environment/environement.test.ts` is an *environment config* (test/staging tier), not a Jest test — but its name matches jest's default pattern, so it will be picked up as an empty suite.
 - `npm run reset-project` is declared in package.json but `scripts/reset-project.js` does not exist.
 
 ## Backend URL / environments
@@ -113,7 +113,11 @@ Refs to RN components take the exported **instance** types — `useRef<ScrollVie
 
 The codebase is mid-refactor from a real-estate template: several constants still carry property/rental naming (`bed`/`bath` icons, `_shard/constants/data.ts` sample cards). Prefer event-domain names in new code. `app/(root)/(tabs)/explore.tsx` and `profile.tsx` still hold template-era markup and `any`-typed state; the home screen, `Cards`, `Filters` and the empty states have been reworked.
 
-**No event carries an image.** `Event::$imageUrl` has no serialization group on the API side, so it is never returned. Cards therefore build their cover from the event's **category colour** (`Category::$color`) — see `EventCover` in `_shard/components/Cards.tsx`, the single place to change the day the back exposes images. Note that `color` is *not* in the `events:lists` group: `event.category` only carries `id` and `name`, so screens resolve the colour through `buildCategoryColorMap(categories)` from `CategoryContext` and pass it to cards via the `accent` prop.
+**Event images.** The API stores up to 3 images per event (table `event_image`) and returns them as `images: IEventImage[]` (`_core/model/IEventImage.ts`), sorted by `position` (0 = main image): **all** of them on `GET /api/events/{id}`, **at most one** (the main one) on every list endpoint. The API sends `path` **without host** (`/<bucket>/events/…`); `_config/api/events.ts` fills `url = environment.imageBaseUrl + path` on reception, so components only read `image.url`. Event images are publicly readable in MinIO (prefix `events/` only): no signature, no expiry. Read images through `displayableImages()` / `mainImageUrl()` in `_core/selectors/events.ts` (they sort and drop images without `url`).
+
+- Cards: `EventCover` in `_shard/components/Cards.tsx` lays the main image **over** the generated cover (category-colour gradient, rings, initial), so an event without image — or an image that fails to load — still shows the generated cover. Note that `color` is *not* in the `events:lists` group: `event.category` only carries `id` and `name`, so screens resolve the colour through `buildCategoryColorMap(categories)` from `CategoryContext` and pass it to cards via the `accent` prop.
+- Detail: `_shard/components/EventGallery.tsx` pages horizontally through all images (dots + `n/N` counter), same generated-cover fallback. Never put a stock photo in place of a missing image — it reads as the event's own picture.
+- `environment.imageBaseUrl` must be reachable from the phone: the LAN IP of the machine running MinIO (port 9000), never `localhost`.
 
 `GET /api/events` neither filters drafts (`status = false`) nor past events, and sorts by `createdAt` DESC. Any public listing must therefore rebuild its own programme with the selectors in **`_core/selectors/events.ts`** (`isPublished`, `isBookable`, `eventPhase`, `compareByStartAsc`, `minPriceTicket`, …) rather than rendering the raw array. Because that filtering happens client-side, a page of 20 can yield very few dates — the home screen keeps calling `loadMore()` until it holds enough.
 

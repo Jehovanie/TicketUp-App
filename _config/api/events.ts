@@ -1,6 +1,23 @@
 import { client } from "./client";
 import { IEvent, IEventListItem } from "@/_core/model/IEvent";
 import { IApiEnvelope, IPaginatedData, IPaginationParams } from "@/_core/model/IApiResponse";
+import { environment } from "@/environment/environement";
+
+/**
+ * URL affichable d'une image : `environment.imageBaseUrl` + `path`.
+ * L'API ne renvoie qu'un chemin sans hôte, l'adresse de MinIO dépendant du
+ * client (le téléphone la joint par l'IP du réseau local).
+ */
+export function imageUrl(path: string, baseUrl: string = environment.imageBaseUrl): string {
+	return `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+}
+
+/** Complète chaque image de l'événement avec son `url`, à la réception. */
+function withImageUrls<T extends IEventListItem>(event: T): T {
+	if (!event?.images?.length) return event;
+
+	return { ...event, images: event.images.map((image) => ({ ...image, url: imageUrl(image.path) })) };
+}
 
 /** Plafond imposé par `GetEventsController` : `min(20, max(1, itemsPerPage))`. */
 export const EVENTS_MAX_ITEMS_PER_PAGE = 20;
@@ -19,7 +36,8 @@ export async function getEvents({
 		query: { page, itemsPerPage: Math.min(itemsPerPage, EVENTS_MAX_ITEMS_PER_PAGE) },
 	});
 
-	return response.data.data;
+	const data = response.data.data;
+	return { ...data, items: data.items.map(withImageUrls) };
 }
 
 /**
@@ -30,6 +48,5 @@ export async function getEvents({
  */
 export async function getEventById(id: number | string): Promise<IEvent> {
 	const response = await client.get<IApiEnvelope<IEvent>>(`/api/events/${id}`);
-
-	return response.data.data;
+	return withImageUrls(response.data.data);
 }
